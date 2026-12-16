@@ -36,13 +36,31 @@ function App(){
   async function loadMine(){const {data}=await supabase.from('products').select('*').eq('seller_id',session.user.id).order('created_at',{ascending:false});setMine(data||[]);}
   async function loadAdmin(){const {data}=await supabase.from('products').select('*').order('created_at',{ascending:false});setPending(data||[]);}
   async function signOut(){await supabase.auth.signOut();setView('home');setNotice('You are signed out.');}
-  async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
-    if(authMode==='signup'){
+  
+async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
+    if(authMode==='signup' && !otpSent){
       const {data,error}=await supabase.auth.signUp({email:form.email,password:form.password,options:{data:{full_name:form.name,phone:form.phone,city:form.city,account_type:authType}}});
       if(error)throw error;
-      if(data.session){setNotice('Account created. You are signed in.');setAuthOpen(false);}else setNotice('Account created. Check your email to confirm, then sign in.');
-    }else{const {error}=await supabase.auth.signInWithPassword({email:form.email,password:form.password});if(error)throw error;setAuthOpen(false);setNotice('Welcome back!');}
+      if(data.session){setNotice('Account created. You are signed in.');setAuthOpen(false);}else{setOtpSent(true);setNotice('Verification code sent. Check your email.');}
+    }else if(authMode==='signup' && otpSent){
+      const {data,error}=await supabase.auth.verifyOtp({email:form.email,token:otp.trim(),type:'signup'});
+      if(error)throw error;
+      setOtp('');setOtpSent(false);setAuthOpen(false);setNotice('Email verified. Welcome to PHIRLO!');
+    }else{
+      const {error}=await supabase.auth.signInWithPassword({email:form.email,password:form.password});
+      if(error)throw error;setAuthOpen(false);setNotice('Welcome back!');
+    }
   }catch(err){setNotice(err.message||'Could not complete authentication.')}finally{setBusy(false)}}
+
+  async function resendOtp(){
+    setBusy(true);setNotice('');
+    try{
+      const {error}=await supabase.auth.resend({type:'signup',email:form.email});
+      if(error)throw error;
+      setNotice('A new verification code has been sent.');
+    }catch(err){setNotice(err.message||'Could not resend OTP.')}finally{setBusy(false)}
+  }
+
   async function submitListing(e){e.preventDefault();if(!session){setAuthOpen(true);setNotice('Please sign in as a seller first.');return;}setBusy(true);setNotice('');
     try{
       const urls=[];
@@ -51,6 +69,7 @@ function App(){
       if(error)throw error;setListing({title:'',description:'',category:'Mobiles',condition:'Good',price:'',city:profile?.city||''});setPhotos([]);await loadMine();setView('dashboard');setNotice('Listing submitted! It will appear publicly after admin approval.');
     }catch(err){setNotice(err.message||'Could not submit listing.')}finally{setBusy(false)}
   }
+
   async function moderate(id,status){setBusy(true);const {error}=await supabase.from('products').update({status}).eq('id',id);if(error)setNotice(error.message);else{setNotice(`Listing ${status}.`);await loadAdmin();await loadProducts();}setBusy(false);}
   async function submitJob(e){e.preventDefault();if(!session){setAuthOpen(true);setNotice('Please sign in before posting a job.');return;}setBusy(true);const {error}=await supabase.from('jobs').insert({...jobForm,poster_id:session.user.id,status:'pending'});if(error)setNotice(error.message);else{setNotice('Job submitted for admin approval.');setJobForm({title:'',company:'',location:'',type:'Full-time',salary:'',description:'',contact:''});await loadMyJobs();nav('dashboard');}setBusy(false);}
   async function moderateJob(id,status){setBusy(true);const {error}=await supabase.from('jobs').update({status}).eq('id',id);if(error)setNotice(error.message);else{setNotice(`Job ${status}.`);await loadAllJobs();await loadJobs();}setBusy(false);}
@@ -76,7 +95,13 @@ function App(){
 
   {view==='adminjobs'&&<section className="section"><div className="container"><span className="eyebrow">EMPLOYMENT MODERATION</span><h1 className="page-title">Job approval dashboard</h1>{!isAdmin?<div className="panel">Admin access only.</div>:<div className="admin-list">{allJobs.map(j=><article className="admin-card" key={j.id}><div className="admin-photo"><Store/></div><div className="admin-info"><span className={`status ${j.status}`}>{j.status}</span><h3>{j.title}</h3><b>{j.company}</b><p>{j.location} · {j.type} · {j.salary}</p><p className="muted">{j.description}</p><small>Employer contact: {j.contact}</small><div className="admin-actions">{j.status!=='approved'&&<button className="approve" disabled={busy} onClick={()=>moderateJob(j.id,'approved')}><Check size={15}/> Approve</button>}{j.status!=='rejected'&&<button className="reject" disabled={busy} onClick={()=>moderateJob(j.id,'rejected')}><XCircle size={15}/> Reject</button>}</div></div></article>)}{!allJobs.length&&<p className="empty">No job posts yet.</p>}</div>}</div></section>}
   <footer><div className="container footer-grid"><div><button className="brand footer-brand" onClick={()=>nav('home')}>phir<span>lo</span><i>.</i></button><p>Give good things another go.</p></div><div><b>Explore</b><button onClick={()=>nav('browse')}>Browse products</button><button onClick={requireSeller}>Sell on Phirlo</button><button onClick={()=>nav('how')}>How it works</button></div><div><b>Contact</b><a href={wa('Hi Phirlo, I have a question.')} target="_blank" rel="noreferrer">WhatsApp +91 77570 35206</a><small>India · Pre-loved marketplace</small></div></div><div className="container copyright">© {new Date().getFullYear()} Phirlo. Listings are subject to review. Brand/trademark availability has not been verified.</div></footer>
-  {authOpen&&<div className="modal-backdrop" onClick={()=>setAuthOpen(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><span className="eyebrow">WELCOME TO PHIRLO</span><h2>{authMode==='login'?'Welcome back':'Create your account'}</h2><div className="auth-switch"><button className={authMode==='login'?'selected':''} onClick={()=>setAuthMode('login')}>Login</button><button className={authMode==='signup'?'selected':''} onClick={()=>setAuthMode('signup')}>Sign up</button></div>{authMode==='signup'&&<div className="chips"><button className={authType==='buyer'?'chip active':'chip'} onClick={()=>setAuthType('buyer')}>Buyer</button><button className={authType==='seller'?'chip active':'chip'} onClick={()=>setAuthType('seller')}>Seller</button></div>}<form className="form-grid" onSubmit={submitAuth}>{authMode==='signup'&&<><label className="full">Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label className="full">Phone<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label className="full">City<input required value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label></>}<label className="full">Email<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label className="full">Password<input required type="password" minLength="6" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label><button className="primary full" disabled={busy}>{busy?'Please wait...':authMode==='login'?'Login':'Create account'}</button></form><p className="muted tiny">By continuing, you agree to use Phirlo responsibly. Email confirmation may be required.</p></div></div>}
+ 
+  {authOpen&&<div className="modal-backdrop" onClick={()=>setAuthOpen(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><span className="eyebrow">WELCOME TO PHIRLO</span><h2>{otpSent?'Verify your email':authMode==='login'?'Welcome back':'Create your account'}</h2>{!otpSent&&<><div className="auth-switch"><button className={authMode==='login'?'selected':''} onClick={()=>{setAuthMode('login');setOtpSent(false);setOtp('');}}>Login</button><button className={authMode==='signup'?'selected':''} onClick={()=>{setAuthMode('signup');setOtpSent(false);setOtp('');}}>Sign up</button></div>{authMode==='signup'&&<div className="chips"><button className={authType==='buyer'?'chip active':'chip'} onClick={()=>setAuthType('buyer')}>Buyer</button><button className={authType==='seller'?'chip active':'chip'} onClick={()=>setAuthType('seller')}>Seller</button></div>}</>}
+
+  <form className="form-grid" onSubmit={submitAuth}>
+    {otpSent?<><p className="muted full">Enter the 6-digit verification code sent to {form.email}.</p><label className="full">Email verification code<input required type="text" inputMode="numeric" maxLength="6" pattern="[0-9]{6}" placeholder="Enter 6-digit OTP" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,'').slice(0,6))}/></label><button className="primary full" disabled={busy||otp.length!==6}>{busy?'Please wait...':'Verify OTP'}</button><button type="button" className="full" disabled={busy} onClick={resendOtp}>Resend OTP</button></>:<>{authMode==='signup'&&<><label className="full">Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label className="full">Phone<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label className="full">City<input required value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label></>}<label className="full">Email<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label className="full">Password<input required type="password" minLength="6" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label><button className="primary full" disabled={busy}>{busy?'Please wait...':authMode==='login'?'Login':'Create account'}</button></>}
+  </form>
+  <p className="muted tiny">By continuing, you agree to use Phirlo responsibly. Email confirmation may be required.</p></div></div>}
   </>;
 }
 
