@@ -18,6 +18,8 @@ function App(){
   const [authOpen,setAuthOpen]=useState(false),[mobileMenu,setMobileMenu]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
   const [authMode,setAuthMode]=useState('login'),[authType,setAuthType]=useState('buyer');
   const [form,setForm]=useState({name:'',email:'',password:'',phone:'',city:''});
+  const [otp,setOtp]=useState('');
+  const [otpSent,setOtpSent]=useState(false);
   const [listing,setListing]=useState({title:'',description:'',category:'Mobiles',condition:'Good',price:'',city:''});
   const [photos,setPhotos]=useState([]);
   const [adminTab,setAdminTab]=useState('pending');
