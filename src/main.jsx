@@ -6,7 +6,7 @@ const categories = ['All','Mobiles','Electronics','Furniture','Appliances','Vehi
 const conditions = ['Like New','Good','Fair'];
 const categoryVisuals = {
   Mobiles: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=500&q=85',
-  Electronics: 'https://images.unsplash.com/photo-1498049366-29f3f8a5f2e2?auto=format&fit=crop&w=500&q=85',
+  Electronics: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=500&q=85',
   Furniture: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=500&q=85',
   Appliances: 'https://images.unsplash.com/photo-1584568694244-14fbdf83bd30?auto=format&fit=crop&w=500&q=85',
   Vehicles: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=500&q=85',
@@ -285,7 +285,7 @@ async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
     <button className={view==='mychats'||view==='chat'?'active':''} onClick={async()=>{if(!session){setAuthOpen(true);return;}await loadMyChats();nav('mychats');}}><MessageCircle/><span>Chats</span></button>
     <button className="mobile-post" onClick={requireSeller}><span><Plus/></span><small>Post Ad</small></button>
     <button className={view==='dashboard'?'active':''} onClick={()=>session?nav('dashboard'):setAuthOpen(true)}><ClipboardList/><span>My Ads</span></button>
-    <button onClick={()=>session?nav('dashboard'):setAuthOpen(true)}><CircleUserRound/><span>Account</span></button>
+    <button type="button" className={view==='dashboard'?'active':''} aria-label="Open account" onClick={()=>nav('dashboard')}><CircleUserRound/><span>Account</span></button>
   </nav>
   <footer><div className="container footer-grid"><div><button className="brand footer-brand" onClick={()=>nav('home')}>phir<span>lo</span><i>.</i></button><p>Give good things another go.</p></div><div><b>Explore</b><button onClick={()=>nav('browse')}>Browse products</button><button onClick={requireSeller}>Sell on Phirlo</button><button onClick={()=>nav('how')}>How it works</button></div><div><b>Contact</b><a href={wa('Hi Phirlo, I have a question.')} target="_blank" rel="noreferrer">WhatsApp +91 77570 35206</a><small>India · Pre-loved marketplace</small></div></div><div className="container copyright">© {new Date().getFullYear()} Phirlo. Listings are subject to review. Brand/trademark availability has not been verified.</div></footer>
  
