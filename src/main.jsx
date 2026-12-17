@@ -204,7 +204,7 @@ async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
 }
 
 
-function ProductGrid({products,onEnquire,onAddToCart}){
+function ProductGrid({products,onEnquire,onAddToCart,onOpenChat}){
   if(!products.length) return (
     <div className="empty-state">
       <Package size={35}/>
@@ -230,7 +230,7 @@ function ProductGrid({products,onEnquire,onAddToCart}){
             <h3>{p.title}</h3>
             <b>{money(p.price)}</b>
 
-            <button onClick={()=>openChat(p)}>
+            <button onClick={()=>onOpenChat(p)}>
               <MessageCircle size={15}/> Chat with Seller
             </button>
           </div>
