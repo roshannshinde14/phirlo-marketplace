@@ -230,7 +230,7 @@ function ProductGrid({products,onEnquire,onAddToCart}){
             <h3>{p.title}</h3>
             <b>{money(p.price)}</b>
 
-            <button onClick={()=>onEnquire(p)}>
+            <button onClick={()=>openChat(p)}>
               <MessageCircle size={15}/> Chat with Seller
             </button>
           </div>
