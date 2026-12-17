@@ -1,9 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { supabase, isConfigured, whatsappNumber } from './supabase';import { Search, Plus, UserRound, LogOut, Menu, X, ShieldCheck, MapPin, Heart, MessageCircle, Camera, Package, Check, XCircle, Clock, Store, ArrowRight, Smartphone, Laptop, Sofa, WashingMachine, Car, Shirt, BookOpen, Grid2X2, Recycle, Leaf, ShoppingCart } from 'lucide-react';import './style.css';
+import { supabase, isConfigured, whatsappNumber } from './supabase';import { Search, Plus, UserRound, LogOut, Menu, X, ShieldCheck, MapPin, Heart, MessageCircle, Camera, Package, Check, XCircle, Clock, Store, ArrowRight, Smartphone, Laptop, Sofa, WashingMachine, Car, Shirt, BookOpen, Grid2X2, Recycle, Leaf, ShoppingCart, Bell, House, ClipboardList, CircleUserRound, Bike, PawPrint, BriefcaseBusiness } from 'lucide-react';import './style.css';
 
 const categories = ['All','Mobiles','Electronics','Furniture','Appliances','Vehicles','Fashion','Books & Sports','Other'];
 const conditions = ['Like New','Good','Fair'];
+const categoryVisuals = {
+  Mobiles: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=500&q=85',
+  Electronics: 'https://images.unsplash.com/photo-1498049366-29f3f8a5f2e2?auto=format&fit=crop&w=500&q=85',
+  Furniture: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=500&q=85',
+  Appliances: 'https://images.unsplash.com/photo-1584568694244-14fbdf83bd30?auto=format&fit=crop&w=500&q=85',
+  Vehicles: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=500&q=85',
+  Fashion: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=500&q=85',
+  'Books & Sports': 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=500&q=85',
+  Other: 'https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=500&q=85'
+};
 const money = n => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(Number(n||0));
 const wa = (message) => `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
@@ -21,6 +31,7 @@ function App(){
   const [listing,setListing]=useState({title:'',description:'',category:'Mobiles',condition:'Good',price:'',city:''});
   const [photos,setPhotos]=useState([]);
   const [adminTab,setAdminTab]=useState('pending');
+const [notifications,setNotifications]=useState([]),[notificationOpen,setNotificationOpen]=useState(false);
 const [cart,setCart]=useState([]);
 const [activeChat,setActiveChat]=useState(null);
 const [chatMessages,setChatMessages]=useState([]);
@@ -171,6 +182,36 @@ useEffect(()=>{
   return ()=>{supabase.removeChannel(channel);};
 },[activeChat?.id,session?.user?.id]);
 
+  async function loadNotifications(){
+    if(!supabase || !session?.user?.id) return;
+    const {data,error}=await supabase.from('notifications').select('*').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(30);
+    if(error){setNotice('Notifications could not load: '+error.message);return;}
+    setNotifications(data||[]);
+  }
+  async function openNotification(item){
+    if(!item) return;
+    if(!item.is_read){
+      const {error}=await supabase.from('notifications').update({is_read:true}).eq('id',item.id).eq('user_id',session.user.id);
+      if(!error) setNotifications(prev=>prev.map(n=>n.id===item.id?{...n,is_read:true}:n));
+    }
+    setNotificationOpen(false);
+    if(item.type==='product_status'){nav('dashboard');return;}
+    if(item.related_id){
+      const {data}=await supabase.from('conversations').select('*, products(title,price,image_urls)').eq('id',item.related_id).maybeSingle();
+      if(data){await openExistingChat(data);return;}
+    }
+    nav('mychats');
+  }
+  useEffect(()=>{
+    if(!session?.user?.id || !supabase){setNotifications([]);return;}
+    loadNotifications();
+    const channel=supabase.channel(`phirlo-notifications-${session.user.id}`)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:`user_id=eq.${session.user.id}`},payload=>{
+        setNotifications(prev=>[payload.new,...prev.filter(n=>n.id!==payload.new.id)].slice(0,30));
+      })
+      .subscribe();
+    return ()=>{supabase.removeChannel(channel);};
+  },[session?.user?.id]);
   async function signOut(){await supabase.auth.signOut();setView('home');setNotice('You are signed out.');}
   
 async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
@@ -213,13 +254,13 @@ async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
   const isAdmin=profile?.role==='admin';
   function nav(v){setView(v);setMobileMenu(false);window.scrollTo({top:0,behavior:'smooth'});}
   function requireSeller(){if(!session){setAuthType('seller');setAuthOpen(true);return;}if(profile?.role==='buyer'){setNotice('Your account is a buyer account. Create a seller account using a different email to list products.');return;}nav('sell');}
-  return <><header className="top"><div className="container nav"><button className="brand" onClick={()=>nav('home')}>phir<span>lo</span><i>.</i></button><nav className={mobileMenu?'links open':'links'}><button onClick={()=>nav('home')}>Home</button><button onClick={()=>nav('browse')}>Shop</button><button onClick={()=>nav('jobs')}>Jobs</button><button onClick={()=>nav('how')}>How it works</button>{session&&<button onClick={()=>nav('dashboard')}>My dashboard</button>}{isAdmin&&<><button onClick={()=>nav('admin')}>Admin</button><button onClick={()=>nav('adminjobs')}>Review jobs</button></>}</nav><div className="nav-actions">{session?<><button className="user-pill" onClick={()=>nav('dashboard')}><UserRound size={16}/>{profile?.full_name?.split(' ')[0]||'Account'}</button><button className="icon-btn" onClick={signOut} aria-label="Sign out"><LogOut size={17}/></button></>:<button className="outline-btn" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>Login / Sign up</button>}<button className="primary small" onClick={requireSeller}><Plus size={16}/> Sell</button><button className="icon-btn menu-btn" onClick={()=>setMobileMenu(!mobileMenu)}>{mobileMenu?<X/>:<Menu/>}</button></div></div></header>
+  return <><header className="top"><div className="container nav"><button className="brand" onClick={()=>nav('home')}>phir<span>lo</span><i>.</i></button><nav className={mobileMenu?'links open':'links'}><button onClick={()=>nav('home')}>Home</button><button onClick={()=>nav('browse')}>Shop</button><button onClick={()=>nav('jobs')}>Jobs</button><button onClick={()=>nav('how')}>How it works</button>{session&&<button onClick={()=>nav('dashboard')}>My dashboard</button>}{isAdmin&&<><button onClick={()=>nav('admin')}>Admin</button><button onClick={()=>nav('adminjobs')}>Review jobs</button></>}</nav><div className="nav-actions">{session&&<div className="notification-wrap"><button className="icon-btn notification-trigger" onClick={()=>setNotificationOpen(v=>!v)} aria-label="Notifications"><Bell size={19}/>{notifications.filter(n=>!n.is_read).length>0&&<span className="notification-count">{notifications.filter(n=>!n.is_read).length>99?'99+':notifications.filter(n=>!n.is_read).length}</span>}</button>{notificationOpen&&<div className="notification-popover"><div className="notification-heading"><b>Notifications</b><button onClick={loadNotifications}>Refresh</button></div>{notifications.length?notifications.map(n=><button key={n.id} className={`notification-item ${n.is_read?'read':''}`} onClick={()=>openNotification(n)}><span className="notification-dot"></span><span><b>{n.title}</b><small>{n.body}</small><time>{new Date(n.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</time></span></button>):<div className="notification-empty"><Bell size={22}/><b>You're all caught up</b><small>Your product and chat updates will appear here.</small></div>}</div>}</div>}{session?<><button className="user-pill" onClick={()=>nav('dashboard')}><UserRound size={16}/>{profile?.full_name?.split(' ')[0]||'Account'}</button><button className="icon-btn" onClick={signOut} aria-label="Sign out"><LogOut size={17}/></button></>:<button className="outline-btn" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>Login / Sign up</button>}<button className="primary small" onClick={requireSeller}><Plus size={16}/> Sell</button><button className="icon-btn menu-btn" onClick={()=>setMobileMenu(!mobileMenu)}>{mobileMenu?<X/>:<Menu/>}</button></div></div></header>
   {notice&&<div className="notice container"><span>{notice}</span><button onClick={()=>setNotice('')}><X size={16}/></button></div>}
   {!isConfigured&&<div className="setup-warning container"><b>Setup required:</b> Add your Supabase URL and publishable/anon key in the Vercel environment variables. See README.md in the project ZIP.</div>}
   
   
-{view==='home'&&<><section className="hero"><div className="container hero-grid"><div><span className="eyebrow">THE PRE-LOVED MARKETPLACE</span><h1>Good things deserve<br/>to <em>Phirlo.</em></h1><p>Discover pre-loved finds, sell what you no longer need, and give great products a new beginning.</p><div className="hero-actions"><button className="primary" onClick={()=>nav('browse')}>Explore products <ArrowRight size={17}/></button><button className="outline-btn" onClick={requireSeller}>Start selling</button><button className="text-btn" onClick={()=>nav('jobs')}>Find jobs <ArrowRight size={16}/></button></div><div className="trust"><span><ShieldCheck size={16}/> Admin-reviewed listings</span><span><Store size={16}/> Direct buyer-seller contact</span></div></div><div className="hero-visual"><div className="orb"><Recycle size={58} strokeWidth={1.8}/></div><div className="visual-caption"><small>BUY • SELL • REUSE</small><b>Less waste.<br/>More value.</b></div><div className="floating-card"><Leaf size={24}/> <span>Give it<br/><b>another life</b></span></div></div></div></section>
-<section className="section"><div className="container"><div className="section-title"><div><span className="eyebrow">FIND YOUR NEXT FAVOURITE</span><h2>Explore categories</h2></div><button className="text-btn" onClick={()=>nav('browse')}>View all <ArrowRight size={16}/></button></div><div className="category-grid">{categories.slice(1).map((c,i)=><button className="category-tile" onClick={()=>{setCategory(c);nav('browse')}} key={c}><span className="category-icon">{[<Smartphone size={30}/>,<Laptop size={30}/>,<Sofa size={30}/>,<WashingMachine size={30}/>,<Car size={30}/>,<Shirt size={30}/>,<BookOpen size={30}/>,<Grid2X2 size={30}/>][i]}</span><b>{c}</b></button>)}</div></div></section>
+{view==='home'&&<><section className="hero"><div className="container hero-grid"><div><span className="eyebrow">THE PRE-LOVED MARKETPLACE</span><h1>Good things deserve<br/>to <em>Phirlo.</em></h1><p>Discover pre-loved finds, sell what you no longer need, and give great products a new beginning.</p><div className="hero-actions"><button className="primary" onClick={()=>nav('browse')}>Explore products <ArrowRight size={17}/></button><button className="outline-btn" onClick={requireSeller}>Start selling</button><button className="text-btn" onClick={()=>nav('jobs')}>Find jobs <ArrowRight size={16}/></button></div><div className="trust"><span><ShieldCheck size={16}/> Admin-reviewed listings</span><span><Store size={16}/> Direct buyer-seller contact</span></div></div><div className="hero-visual"><img className="hero-photo" src="https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=1100&q=90" alt="Carefully selected pre-loved products" /><div className="hero-photo-shade"></div><div className="visual-caption"><small>BUY • SELL • REUSE</small><b>Less waste.<br/>More value.</b></div><div className="floating-card"><Recycle size={23}/> <span>Give it<br/><b>another life</b></span></div></div></div></section>
+<section className="section"><div className="container"><div className="section-title"><div><span className="eyebrow">FIND YOUR NEXT FAVOURITE</span><h2>Explore categories</h2></div><button className="text-btn" onClick={()=>nav('browse')}>View all <ArrowRight size={16}/></button></div><div className="category-grid">{categories.slice(1).map(c=><button className="category-tile" onClick={()=>{setCategory(c);nav('browse')}} key={c}><span className="category-photo"><img src={categoryVisuals[c]} alt={`${c} category`} loading="lazy"/></span><b>{c}</b></button>)}</div></div></section>
 <section className="section soft"><div className="container"><div className="section-title"><div><span className="eyebrow">FRESH FINDS</span><h2>Recently listed</h2></div><button className="text-btn" onClick={()=>nav('browse')}>Browse all <ArrowRight size={16}/></button></div><ProductGrid products={products.slice(0,4)} onOpenChat={openChat}/></div></section>
 <section className="section"><div className="container sell-banner"><div><span className="eyebrow light">READY FOR A NEW HOME?</span><h2>Turn unused into useful.</h2><p>List your pre-loved products and connect with interested buyers.</p><button className="white-btn" onClick={requireSeller}>List an item <ArrowRight size={16}/></button></div><div className="banner-icon">↗</div></div></section></>}
 {view==='browse'&&<section className="section"><div className="container"><span className="eyebrow">SHOP PRE-LOVED</span><h1 className="page-title">Browse products</h1><div className="search-box"><Search/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products, categories or city..."/></div><div className="chips">{categories.map(c=><button key={c} className={category===c?'chip active':'chip'} onClick={()=>setCategory(c)}>{c}</button>)}</div><ProductGrid products={shown} onOpenChat={openChat}/></div></section>}
@@ -239,6 +280,13 @@ async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
 
   {view==='chat'&&<section className="section"><div className="container" style={{maxWidth:760}}><button className="outline-btn" onClick={async()=>{await loadMyChats();setView('mychats');}}>← Back to My Chats</button><div className="panel" style={{marginTop:16,padding:0,overflow:'hidden'}}><div style={{padding:'16px 20px',borderBottom:'1px solid #e5e7eb'}}><span className="eyebrow">PHIRLO MESSAGES</span><h2 style={{margin:'6px 0 0'}}>{(()=>{const p=activeChat?.products;const product=Array.isArray(p)?p[0]:p;return product?.title||products.find(item=>item.id===activeChat?.product_id)?.title||'Product conversation';})()}</h2><small className="muted">Private conversation between buyer and seller</small></div><div style={{minHeight:300,maxHeight:440,overflowY:'auto',padding:16,display:'flex',flexDirection:'column',gap:10,background:'#f8fafc'}}>{chatMessages.map(m=><div key={m.id} style={{alignSelf:m.sender_id===session?.user?.id?'flex-end':'flex-start',maxWidth:'82%',background:m.sender_id===session?.user?.id?'#dff4e8':'#fff',border:'1px solid #e2e8f0',borderRadius:14,padding:'10px 13px',overflowWrap:'anywhere'}}><div>{m.message}</div><small style={{display:'block',marginTop:5,color:'#64748b',fontSize:11}}>{new Date(m.created_at).toLocaleString('en-IN')}</small></div>)}{!chatMessages.length&&<p className="muted" style={{textAlign:'center',margin:'auto'}}>No messages yet. Say hello!</p>}</div><form onSubmit={e=>{e.preventDefault();sendChatMessage();}} style={{display:'flex',gap:8,padding:12,borderTop:'1px solid #e5e7eb'}}><input value={chatText} onChange={e=>setChatText(e.target.value)} placeholder="Type your message..." maxLength={2000} style={{flex:1,minWidth:0,padding:'12px',border:'1px solid #cbd5e1',borderRadius:10}}/><button className="primary" type="submit" disabled={!chatText.trim()}>Send <MessageCircle size={15}/></button></form></div></div></section>}
 
+  <nav className="mobile-bottom-nav" aria-label="Primary navigation">
+    <button className={view==='home'?'active':''} onClick={()=>nav('home')}><House/><span>Home</span></button>
+    <button className={view==='mychats'||view==='chat'?'active':''} onClick={async()=>{if(!session){setAuthOpen(true);return;}await loadMyChats();nav('mychats');}}><MessageCircle/><span>Chats</span></button>
+    <button className="mobile-post" onClick={requireSeller}><span><Plus/></span><small>Post Ad</small></button>
+    <button className={view==='dashboard'?'active':''} onClick={()=>session?nav('dashboard'):setAuthOpen(true)}><ClipboardList/><span>My Ads</span></button>
+    <button onClick={()=>session?nav('dashboard'):setAuthOpen(true)}><CircleUserRound/><span>Account</span></button>
+  </nav>
   <footer><div className="container footer-grid"><div><button className="brand footer-brand" onClick={()=>nav('home')}>phir<span>lo</span><i>.</i></button><p>Give good things another go.</p></div><div><b>Explore</b><button onClick={()=>nav('browse')}>Browse products</button><button onClick={requireSeller}>Sell on Phirlo</button><button onClick={()=>nav('how')}>How it works</button></div><div><b>Contact</b><a href={wa('Hi Phirlo, I have a question.')} target="_blank" rel="noreferrer">WhatsApp +91 77570 35206</a><small>India · Pre-loved marketplace</small></div></div><div className="container copyright">© {new Date().getFullYear()} Phirlo. Listings are subject to review. Brand/trademark availability has not been verified.</div></footer>
  
   {authOpen&&<div className="modal-backdrop" onClick={()=>setAuthOpen(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><span className="eyebrow">WELCOME TO PHIRLO</span><h2>{otpSent?'Verify your email':authMode==='login'?'Welcome back':'Create your account'}</h2>{!otpSent&&<><div className="auth-switch"><button className={authMode==='login'?'selected':''} onClick={()=>{setAuthMode('login');setOtpSent(false);setOtp('');}}>Login</button><button className={authMode==='signup'?'selected':''} onClick={()=>{setAuthMode('signup');setOtpSent(false);setOtp('');}}>Sign up</button></div>{authMode==='signup'&&<div className="chips"><button className={authType==='buyer'?'chip active':'chip'} onClick={()=>setAuthType('buyer')}>Buyer</button><button className={authType==='seller'?'chip active':'chip'} onClick={()=>setAuthType('seller')}>Seller</button></div>}</>}
