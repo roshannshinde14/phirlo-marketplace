@@ -22,7 +22,10 @@ function App(){
   const [photos,setPhotos]=useState([]);
   const [adminTab,setAdminTab]=useState('pending');
 const [cart,setCart]=useState([]);
-
+const [activeChat,setActiveChat]=useState(null);
+const [chatMessages,setChatMessages]=useState([]);
+const [chatText,setChatText]=useState('');
+const [myChats,setMyChats]=useState([]);
 function addToCart(product){
   setCart(prev=>{
     if(prev.some(item=>item.id===product.id)) return prev;
@@ -42,6 +45,93 @@ function addToCart(product){
   async function loadProfile(){const {data}=await supabase.from('profiles').select('*').eq('id',session.user.id).single();setProfile(data||null);}
   async function loadMine(){const {data}=await supabase.from('products').select('*').eq('seller_id',session.user.id).order('created_at',{ascending:false});setMine(data||[]);}
   async function loadAdmin(){const {data}=await supabase.from('products').select('*').order('created_at',{ascending:false});setPending(data||[]);}
+  
+async function openChat(product){
+  if(!session){
+    setAuthMode('login');
+    setAuthType('buyer');
+    setAuthOpen(true);
+    setNotice('Please login to chat with seller.');
+    return;
+  }
+
+  if(product.seller_id===session.user.id){
+    setNotice("You cannot chat with yourself.");
+    return;
+  }
+
+  try{
+    let {data:conversation,error}=await supabase
+      .from('conversations')
+      .select('*')
+      .eq('product_id',product.id)
+      .eq('buyer_id',session.user.id)
+      .eq('seller_id',product.seller_id)
+      .maybeSingle();
+
+    if(error) throw error;
+
+    if(!conversation){
+      const result=await supabase
+        .from('conversations')
+        .insert({
+          product_id:product.id,
+          buyer_id:session.user.id,
+          seller_id:product.seller_id
+        })
+        .select()
+        .single();
+
+      if(result.error) throw result.error;
+      conversation=result.data;
+    }
+
+    setActiveChat(conversation);
+    setChatText('');
+    setView('chat');
+    await loadChatMessages(conversation.id);
+  }catch(error){
+    setNotice(error.message);
+  }
+}
+
+async function loadChatMessages(conversationId){
+  const {data,error}=await supabase
+    .from('messages')
+    .select('*')
+    .eq('conversation_id',conversationId)
+    .order('created_at',{ascending:true});
+
+  if(error){
+    setNotice(error.message);
+    return;
+  }
+
+  setChatMessages(data||[]);
+}
+
+async function sendChatMessage(){
+  const message=chatText.trim();
+
+  if(!message||!activeChat||!session) return;
+
+  const {error}=await supabase
+    .from('messages')
+    .insert({
+      conversation_id:activeChat.id,
+      sender_id:session.user.id,
+      message
+    });
+
+  if(error){
+    setNotice(error.message);
+    return;
+  }
+
+  setChatText('');
+  await loadChatMessages(activeChat.id);
+}
+
   async function signOut(){await supabase.auth.signOut();setView('home');setNotice('You are signed out.');}
   
 async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
