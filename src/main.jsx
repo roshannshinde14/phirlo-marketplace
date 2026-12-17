@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { supabase, isConfigured, whatsappNumber } from './supabase';
-import { Search, Plus, UserRound, LogOut, Menu, X, ShieldCheck, MapPin, Heart, MessageCircle, Camera, Package, Check, XCircle, Clock, Store, ArrowRight, Smartphone, Laptop, Sofa, WashingMachine, Car, Shirt, BookOpen, Grid2X2, Recycle, Leaf } from 'lucide-react';
-import './style.css';
+import { supabase, isConfigured, whatsappNumber } from './supabase';import { Search, Plus, UserRound, LogOut, Menu, X, ShieldCheck, MapPin, Heart, MessageCircle, Camera, Package, Check, XCircle, Clock, Store, ArrowRight, Smartphone, Laptop, Sofa, WashingMachine, Car, Shirt, BookOpen, Grid2X2, Recycle, Leaf, ShoppingCart } from 'lucide-react';import './style.css';
 
 const categories = ['All','Mobiles','Electronics','Furniture','Appliances','Vehicles','Fashion','Books & Sports','Other'];
 const conditions = ['Like New','Good','Fair'];
