@@ -113,6 +113,7 @@ async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
   </>;
 }
 
+
 function ProductGrid({products,onEnquire,onAddToCart}){
   if(!products.length) return (
     <div className="empty-state">
@@ -139,12 +140,8 @@ function ProductGrid({products,onEnquire,onAddToCart}){
             <h3>{p.title}</h3>
             <b>{money(p.price)}</b>
 
-            <button onClick={()=>onAddToCart(p)}>
-              <Plus size={15}/> Add to Cart
-            </button>
-
             <button onClick={()=>onEnquire(p)}>
-              <MessageCircle size={15}/> Enquire seller
+              <MessageCircle size={15}/> Chat with Seller
             </button>
           </div>
         </article>
@@ -152,5 +149,6 @@ function ProductGrid({products,onEnquire,onAddToCart}){
     </div>
   );
 }
+
 
 createRoot(document.getElementById('root')).render(<App/>);
