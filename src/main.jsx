@@ -23,14 +23,15 @@ function App(){
   const [listing,setListing]=useState({title:'',description:'',category:'Mobiles',condition:'Good',price:'',city:''});
   const [photos,setPhotos]=useState([]);
   const [adminTab,setAdminTab]=useState('pending');
-  function addToCart(product){
+const [cart,setCart]=useState([]);
+
+function addToCart(product){
   setCart(prev=>{
     if(prev.some(item=>item.id===product.id)) return prev;
     return [...prev,product];
   });
   setNotice('Product added to cart!');
-  }
-  const [cart,setCart]=useState([]);
+}
 
   useEffect(()=>{ if(!isConfigured)return; supabase.auth.getSession().then(({data})=>setSession(data.session)); const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s)); return()=>subscription.unsubscribe();},[]);
   useEffect(()=>{loadProducts();loadJobs();},[]);
