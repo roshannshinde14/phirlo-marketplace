@@ -23,6 +23,13 @@ function App(){
   const [listing,setListing]=useState({title:'',description:'',category:'Mobiles',condition:'Good',price:'',city:''});
   const [photos,setPhotos]=useState([]);
   const [adminTab,setAdminTab]=useState('pending');
+  function addToCart(product){
+  setCart(prev=>{
+    if(prev.some(item=>item.id===product.id)) return prev;
+    return [...prev,product];
+  });
+  setNotice('Product added to cart!');
+  }
   const [cart,setCart]=useState([]);
 
   useEffect(()=>{ if(!isConfigured)return; supabase.auth.getSession().then(({data})=>setSession(data.session)); const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s)); return()=>subscription.unsubscribe();},[]);
@@ -104,13 +111,6 @@ async function submitAuth(e){e.preventDefault();setBusy(true);setNotice('');try{
   </form>
   <p className="muted tiny">By continuing, you agree to use Phirlo responsibly. Email confirmation may be required.</p></div></div>}
   </>;
-}
-function addToCart(product){
-  setCart(prev=>{
-    if(prev.some(item=>item.id===product.id)) return prev;
-    return [...prev,product];
-  });
-  setNotice('Product added to cart!');
 }
 function ProductGrid({products,onEnquire}){if(!products.length)return <div className="empty-state"><Package size={35}/><h3>No approved listings yet</h3><p>New seller listings will appear here after admin review.</p></div>;return <div className="product-grid">{products.map(p=><article className="product-card" key={p.id}><div className="product-image">{p.image_urls?.[0]?<img src={p.image_urls[0]} alt={p.title}/>:<Package size={42}/>}<span>{p.condition}</span></div><div className="product-body"><small>{p.category} · {p.city}</small><h3>{p.title}</h3><b>{money(p.price)}</b><button onClick={()=>onEnquire(p)}><MessageCircle size={15}/> Enquire seller</button></div></article>)}</div>}
 createRoot(document.getElementById('root')).render(<App/>);
